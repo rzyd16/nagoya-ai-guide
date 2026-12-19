@@ -1,0 +1,546 @@
+.<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NAGOYA AI GUIDE | 名古屋スポット＆1日ツアー作成</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <!-- Header -->
+  <header class="bg-indigo-900 text-white sticky top-0 z-30 shadow">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-wide">NAGOYA AI GUIDE</h1>
+        <p class="text-xs text-indigo-200" id="subtitle">外国人観光客向け・名古屋1日プラン＆スポット検索</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="langBtn" class="px-3 py-1.5 rounded-lg bg-indigo-800 hover:bg-indigo-700 text-xs font-semibold border border-indigo-600">
+          EN / 日本語
+        </button>
+        <button id="helpBtn" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 text-xs font-bold">
+          ? 使い方 / Help
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <!-- Top Controls: Location, Search, Budget & Time -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Location -->
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1" id="lblLoc">出発地点（現在地）</label>
+          <div class="flex gap-2">
+            <select id="originSelect" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+            <button id="gpsBtn" class="shrink-0 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold border border-slate-300" title="GPS">
+              GPS
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1" id="locStatus">名古屋駅周辺を基準に移動時間を計算します</p>
+        </div>
+
+        <!-- Name Search + Custom Spot -->
+        <div class="md:col-span-2">
+          <label class="block text-xs font-bold text-slate-600 mb-1" id="lblSearch">パンフレット・ガイドブックの名前で検索</label>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <div class="relative flex-1">
+              <input id="searchInput" type="text" placeholder="例: 城, 味噌カツ, 絞り染め, Osu..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm pr-8" />
+              <button id="clearSearchBtn" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-slate-700 text-sm">✕</button>
+            </div>
+            <button id="openCustomBtn" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0">
+              + カスタムスポット追加
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Genres -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-bold text-slate-600" id="lblGenre">ジャンル選択（複数選択可）</span>
+          <button id="resetGenreBtn" class="text-xs text-indigo-600 hover:underline">すべて表示</button>
+        </div>
+        <div id="genreChips" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Tour Constraints -->
+      <div class="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1" id="lblStart">開始時刻</label>
+          <input id="startTimeInput" type="time" value="09:00" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1" id="lblHours">利用可能時間（時間）</label>
+          <select id="hoursSelect" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option value="4">4時間</option>
+            <option value="6">6時間</option>
+            <option value="8" selected>8時間（1日プラン）</option>
+            <option value="10">10時間</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1" id="lblBudget">予算上限（円 / JPY）</label>
+          <input id="budgetInput" type="number" step="500" min="0" value="8000" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Spot List (2 cols) -->
+      <section class="lg:col-span-2 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-800" id="spotListTitle">スポット一覧</h2>
+          <span id="spotCount" class="text-xs text-slate-500"></span>
+        </div>
+        <div id="spotGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- Saved Lists & 1-Day Itinerary (1 col) -->
+      <aside class="space-y-5">
+        <!-- Must-Visit & Favorites (Initially Empty!) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-amber-700 flex items-center justify-between">
+              <span id="mustTitle">★ 絶対に行きたい（最優先）</span>
+              <span id="mustCount" class="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">0</span>
+            </h3>
+            <ul id="mustList" class="mt-2 space-y-1.5 text-xs text-slate-700"></ul>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100">
+            <h3 class="text-sm font-bold text-rose-700 flex items-center justify-between">
+              <span id="favTitle">♥ お気に入り</span>
+              <span id="favCount" class="text-xs bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full">0</span>
+            </h3>
+            <ul id="favList" class="mt-2 space-y-1.5 text-xs text-slate-700"></ul>
+          </div>
+
+          <button id="buildTourBtn" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow">
+            1日ツアー予定を作成（移動時間込み）
+          </button>
+        </div>
+
+        <!-- Generated Itinerary -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-800" id="itineraryTitle">1日ツアー予定</h3>
+            <span id="itineraryCost" class="text-xs font-semibold text-indigo-700"></span>
+          </div>
+          <div id="itineraryBox" class="space-y-2 text-xs">
+            <p class="text-slate-400" id="itineraryEmpty">「★ 絶対に行きたい」や「♥ お気に入り」を選んでボタンを押すと、移動時間入りの予定を作ります。</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Custom Spot Modal -->
+  <div id="customModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base">カスタムスポットを追加</h3>
+        <button id="closeCustomBtn" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="space-y-2 text-xs">
+        <div>
+          <label class="block font-bold mb-1">スポット名 *</label>
+          <input id="customName" type="text" placeholder="例: パンフレットで見つけたカフェ" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block font-bold mb-1">ジャンル</label>
+          <select id="customGenre" class="w-full border rounded-lg px-3 py-2 bg-white"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold mb-1">滞在時間（分）</label>
+            <input id="customDuration" type="number" value="60" min="15" step="15" class="w-full border rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">目安費用（円）</label>
+            <input id="customCost" type="number" value="1000" min="0" step="100" class="w-full border rounded-lg px-3 py-2" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold mb-1">登録先</label>
+          <select id="customSaveType" class="w-full border rounded-lg px-3 py-2 bg-white">
+            <option value="must">★ 絶対に行きたい（最優先）</option>
+            <option value="fav">♥ お気に入り</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="cancelCustomBtn" class="px-3 py-1.5 rounded-lg border text-xs">キャンセル</button>
+        <button id="saveCustomBtn" class="px-4 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs">追加する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="helpModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-xl text-xs leading-relaxed">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base" id="helpTitle">使い方ガイド（Help）</h3>
+        <button id="closeHelpBtn" class="text-slate-400 hover:text-slate-700 text-base">✕</button>
+      </div>
+      <ol class="list-decimal pl-4 space-y-1.5 text-slate-700" id="helpSteps">
+        <li><b>出発地・検索・ジャンル：</b>出発地点や名前検索、ジャンル（「手作り体験」など）でスポットを探せます。リストにない場所は「+ カスタムスポット追加」で登録できます。</li>
+        <li><b>★ 絶対に行きたい と ♥ お気に入り：</b>初期状態は空欄（0件）です。<b>★</b> を付けたスポットは1日ツアー作成時に最優先で組み込まれます。</li>
+        <li><b>1日ツアー作成：</b>開始時刻・利用可能時間・予算を指定してボタンを押すと、スポット間の<b>移動時間</b>を含めたスケジュールが自動作成されます。</li>
+      </ol>
+      <div class="flex justify-end pt-2">
+        <button id="okHelpBtn" class="px-4 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GENRES = [
+      { id: 'crafts', ja: '手作り体験', en: 'Hands-on Crafts' },
+      { id: 'food', ja: 'グルメ', en: 'Food' },
+      { id: 'history', ja: '歴史', en: 'History' },
+      { id: 'culture', ja: '伝統文化', en: 'Traditional Culture' },
+      { id: 'art', ja: 'アート', en: 'Art' },
+      { id: 'anime', ja: 'アニメ・サブカル', en: 'Anime' }
+    ];
+
+    const ORIGINS = [
+      { id: 'nagoya_st', ja: '名古屋駅', en: 'Nagoya Station', lat: 35.1709, lng: 136.8816 },
+      { id: 'sakae', ja: '栄エリア', en: 'Sakae', lat: 35.1699, lng: 136.9066 },
+      { id: 'osu', ja: '大須観音周辺', en: 'Osu Kannon', lat: 35.1597, lng: 136.8995 }
+    ];
+
+    const INITIAL_SPOTS = [
+      { id: 's1', ja: 'サンプル工房 大須店（食品サンプル作り）', en: 'Sample Studio Osu (Food Replica Craft)', genre: 'crafts', lat: 35.1594, lng: 136.9003, mins: 75, cost: 2200, descJa: '本物そっくりの食品サンプルを手作り体験。', descEn: 'Make realistic Japanese food replicas by hand.' },
+      { id: 's2', ja: '有松・鳴海絞会館（絞り染め体験）', en: 'Arimatsu Tie-Dye Museum', genre: 'crafts', lat: 35.0726, lng: 136.9608, mins: 90, cost: 2500, descJa: '伝統の有松絞りを実際に染めて持ち帰れます。', descEn: 'Try traditional Arimatsu shibori tie-dyeing.' },
+      { id: 's3', ja: '末廣堂（名古屋扇子絵付け）', en: 'Suehirodo (Nagoya Fan Painting)', genre: 'crafts', lat: 35.1685, lng: 136.9045, mins: 60, cost: 1800, descJa: '扇面に好きな絵や文字を描くワークショップ。', descEn: 'Paint your own design on a traditional folding fan.' },
+      { id: 's4', ja: 'ノリタケの森 クラフトセンター', en: 'Noritake Garden Craft Center', genre: 'crafts', lat: 35.1795, lng: 136.8832, mins: 75, cost: 1600, descJa: '陶磁器の絵付け体験やギャラリーを見学。', descEn: 'Porcelain painting workshops and ceramic heritage.' },
+      { id: 's5', ja: '名古屋城', en: 'Nagoya Castle', genre: 'history', lat: 35.1851, lng: 136.8992, mins: 90, cost: 500, descJa: '金のしゃちほこで知られる歴史的名城。', descEn: 'Historic castle famous for golden shachihoko.' },
+      { id: 's6', ja: '大須商店街', en: 'Osu Shopping District', genre: 'food', lat: 35.1598, lng: 136.9001, mins: 75, cost: 1500, descJa: '食べ歩きグルメやレトロショップが密集。', descEn: 'Bustling street food, cafes, and retro shops.' },
+      { id: 's7', ja: '熱田神宮', en: 'Atsuta Jingu Shrine', genre: 'culture', lat: 35.1281, lng: 136.9085, mins: 75, cost: 0, descJa: '由緒ある神社と緑豊かな境内を散策。', descEn: 'Historic shrine set in a peaceful forest.' },
+      { id: 's8', ja: '愛知県美術館', en: 'Aichi Prefectural Museum of Art', genre: 'art', lat: 35.1718, lng: 136.9087, mins: 75, cost: 1000, descJa: '近代美術コレクションと栄の眺望。', descEn: 'Modern art collections in the heart of Sakae.' },
+      { id: 's9', ja: '大須サブカル＆ホビー通り', en: 'Osu Anime & Hobby Streets', genre: 'anime', lat: 35.1585, lng: 136.9022, mins: 60, cost: 1200, descJa: 'アニメグッズやカプセルトイ、ゲームショップ巡り。', descEn: 'Anime goods, gachapon, and retro game shops.' }
+    ];
+
+    let lang = 'ja';
+    let spots = [...INITIAL_SPOTS];
+    let selectedGenres = new Set();
+    let mustVisitIds = new Set(); // Initially empty
+    let favoriteIds = new Set();  // Initially empty
+
+    function haversineKm(a, b) {
+      const R = 6371;
+      const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+      const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+      const x =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+    }
+
+    function travelInfo(from, to) {
+      const km = haversineKm(from, to);
+      if (km < 1.3) {
+        const mins = Math.max(5, Math.round((km / 4.5) * 60));
+        return { mins, labelJa: `徒歩 約${mins}分 (${km.toFixed(1)}km)`, labelEn: `Walk ~${mins} min (${km.toFixed(1)}km)` };
+      }
+      const mins = Math.max(8, Math.round((km / 26) * 60 + 6));
+      return { mins, labelJa: `地下鉄・移動 約${mins}分 (${km.toFixed(1)}km)`, labelEn: `Transit ~${mins} min (${km.toFixed(1)}km)` };
+    }
+
+    function getOrigin() {
+      return ORIGINS.find((o) => o.id === document.getElementById('originSelect').value) || ORIGINS[0];
+    }
+
+    function renderInitSelects() {
+      const originSel = document.getElementById('originSelect');
+      originSel.innerHTML = ORIGINS.map((o) => `<option value="${o.id}">${lang === 'ja' ? o.ja : o.en}</option>`).join('');
+
+      const cGenre = document.getElementById('customGenre');
+      cGenre.innerHTML = GENRES.map((g) => `<option value="${g.id}">${lang === 'ja' ? g.ja : g.en}</option>`).join('');
+    }
+
+    function renderGenres() {
+      const box = document.getElementById('genreChips');
+      box.innerHTML = GENRES.map((g) => {
+        const active = selectedGenres.has(g.id);
+        return `<button data-genre="${g.id}" class="genre-btn px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+          active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+        }">${lang === 'ja' ? g.ja : g.en}</button>`;
+      }).join('');
+
+      box.querySelectorAll('.genre-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.genre;
+          if (selectedGenres.has(id)) selectedGenres.delete(id);
+          else selectedGenres.add(id);
+          renderGenres();
+          renderSpots();
+        });
+      });
+    }
+
+    function renderSpots() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !q);
+
+      const origin = getOrigin();
+      const filtered = spots
+        .filter((s) => {
+          const genreOk = selectedGenres.size === 0 || selectedGenres.has(s.genre);
+          const text = `${s.ja} ${s.en} ${s.descJa} ${s.descEn}`.toLowerCase();
+          const searchOk = !q || text.includes(q);
+          return genreOk && searchOk;
+        })
+        .map((s) => ({ ...s, dist: haversineKm(origin, s) }))
+        .sort((a, b) => a.dist - b.dist);
+
+      document.getElementById('spotCount').textContent = `${filtered.length} ${lang === 'ja' ? '件' : 'spots'}`;
+      const grid = document.getElementById('spotGrid');
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full bg-white border border-dashed border-slate-300 rounded-xl p-6 text-center space-y-2">
+          <p class="text-xs text-slate-600">${lang === 'ja' ? '一致するスポットが見つかりませんでした。' : 'No matching spots found.'}</p>
+          <button id="emptyAddBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">+ ${lang === 'ja' ? 'カスタムスポットとして追加' : 'Add as Custom Spot'}</button>
+        </div>`;
+        document.getElementById('emptyAddBtn')?.addEventListener('click', () => openCustomModal(q));
+        return;
+      }
+
+      grid.innerHTML = filtered.map((s) => {
+        const gObj = GENRES.find((g) => g.id === s.genre);
+        const isMust = mustVisitIds.has(s.id);
+        const isFav = favoriteIds.has(s.id);
+        return `
+          <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between shadow-2xs">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">${gObj ? (lang === 'ja' ? gObj.ja : gObj.en) : s.genre}</span>
+                <span class="text-[11px] text-slate-500">${s.dist.toFixed(1)} km</span>
+              </div>
+              <h3 class="font-bold text-sm text-slate-900">${lang === 'ja' ? s.ja : s.en}</h3>
+              <p class="text-xs text-slate-600 mt-1">${lang === 'ja' ? s.descJa : s.descEn}</p>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
+              <span class="text-slate-600">${s.mins}${lang === 'ja' ? '分' : 'm'} · ¥${s.cost.toLocaleString()}</span>
+              <div class="flex gap-1.5">
+                <button data-must="${s.id}" class="must-btn px-2.5 py-1 rounded-lg border font-bold ${
+                  isMust ? 'bg-amber-400 text-slate-900 border-amber-400' : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'
+                }">★ ${lang === 'ja' ? '絶対' : 'Must'}</button>
+                <button data-fav="${s.id}" class="fav-btn px-2.5 py-1 rounded-lg border font-bold ${
+                  isFav ? 'bg-rose-500 text-white border-rose-500' : 'bg-white text-slate-700 border-slate-300 hover:bg-rose-50'
+                }">♥ ${lang === 'ja' ? '好き' : 'Fav'}</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      grid.querySelectorAll('.must-btn').forEach((b) =>
+        b.addEventListener('click', () => {
+          const id = b.dataset.must;
+          if (mustVisitIds.has(id)) mustVisitIds.delete(id);
+          else mustVisitIds.add(id);
+          renderSavedLists();
+          renderSpots();
+        })
+      );
+
+      grid.querySelectorAll('.fav-btn').forEach((b) =>
+        b.addEventListener('click', () => {
+          const id = b.dataset.fav;
+          if (favoriteIds.has(id)) favoriteIds.delete(id);
+          else favoriteIds.add(id);
+          renderSavedLists();
+          renderSpots();
+        })
+      );
+    }
+
+    function renderSavedLists() {
+      const mustArr = [...mustVisitIds].map((id) => spots.find((s) => s.id === id)).filter(Boolean);
+      const favArr = [...favoriteIds].map((id) => spots.find((s) => s.id === id)).filter(Boolean);
+
+      document.getElementById('mustCount').textContent = mustArr.length;
+      document.getElementById('favCount').textContent = favArr.length;
+
+      document.getElementById('mustList').innerHTML = mustArr.length
+        ? mustArr.map((s) => `<li class="flex items-center justify-between bg-amber-50 px-2.5 py-1.5 rounded-lg"><span>${lang === 'ja' ? s.ja : s.en}</span><button data-rm-must="${s.id}" class="text-slate-400 hover:text-slate-700 ml-2">✕</button></li>`).join('')
+        : `<li class="text-slate-400 italic">${lang === 'ja' ? 'まだ登録されていません（空欄）' : 'Empty (0 saved)'}</li>`;
+
+      document.getElementById('favList').innerHTML = favArr.length
+        ? favArr.map((s) => `<li class="flex items-center justify-between bg-rose-50 px-2.5 py-1.5 rounded-lg"><span>${lang === 'ja' ? s.ja : s.en}</span><button data-rm-fav="${s.id}" class="text-slate-400 hover:text-slate-700 ml-2">✕</button></li>`).join('')
+        : `<li class="text-slate-400 italic">${lang === 'ja' ? 'まだ登録されていません（空欄）' : 'Empty (0 saved)'}</li>`;
+
+      document.querySelectorAll('[data-rm-must]').forEach((b) =>
+        b.addEventListener('click', () => {
+          mustVisitIds.delete(b.dataset.rmMust);
+          renderSavedLists();
+          renderSpots();
+        })
+      );
+      document.querySelectorAll('[data-rm-fav]').forEach((b) =>
+        b.addEventListener('click', () => {
+          favoriteIds.delete(b.dataset.rmFav);
+          renderSavedLists();
+          renderSpots();
+        })
+      );
+    }
+
+    function formatMins(totalMins) {
+      const h = Math.floor(totalMins / 60) % 24;
+      const m = totalMins % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function buildItinerary() {
+      const box = document.getElementById('itineraryBox');
+      const costEl = document.getElementById('itineraryCost');
+
+      // Priority: Must-Visit first, then Favorites, then filtered/top spots if both empty
+      const mustSpots = [...mustVisitIds].map((id) => spots.find((s) => s.id === id)).filter(Boolean);
+      const favSpots = [...favoriteIds]
+        .filter((id) => !mustVisitIds.has(id))
+        .map((id) => spots.find((s) => s.id === id))
+        .filter(Boolean);
+
+      let candidates = [...mustSpots, ...favSpots];
+      if (!candidates.length) {
+        candidates = spots.slice(0, 3);
+      }
+
+      const [sh, sm] = (document.getElementById('startTimeInput').value || '09:00').split(':').map(Number);
+      const startTotal = sh * 60 + sm;
+      const maxTotal = startTotal + Number(document.getElementById('hoursSelect').value || 8) * 60;
+      const budget = Number(document.getElementById('budgetInput').value || 8000);
+
+      let curTime = startTotal;
+      let curCoord = getOrigin();
+      let spent = 0;
+      const blocks = [];
+
+      for (const spot of candidates) {
+        const mv = travelInfo(curCoord, spot);
+        const arrive = curTime + mv.mins;
+        const depart = arrive + spot.mins;
+        if (depart > maxTotal) continue;
+        if (spent + spot.cost > budget) continue;
+
+        blocks.push({
+          type: 'move',
+          text: `${formatMins(curTime)}–${formatMins(arrive)} : ${lang === 'ja' ? mv.labelJa : mv.labelEn}`
+        });
+        blocks.push({
+          type: 'spot',
+          text: `${formatMins(arrive)}–${formatMins(depart)} : ${lang === 'ja' ? spot.ja : spot.en} (¥${spot.cost.toLocaleString()})`
+        });
+
+        curTime = depart;
+        curCoord = spot;
+        spent += spot.cost;
+      }
+
+      costEl.textContent = `¥${spent.toLocaleString()} / ¥${budget.toLocaleString()}`;
+      if (!blocks.length) {
+        box.innerHTML = `<p class="text-slate-500">${lang === 'ja' ? '条件に合うスポットがありませんでした。時間や予算を調整してください。' : 'No spots fit within the time and budget.'}</p>`;
+        return;
+      }
+
+      box.innerHTML = blocks
+        .map((b) =>
+          b.type === 'move'
+            ? `<div class="px-2.5 py-1 rounded bg-slate-100 text-slate-600 text-[11px]">🚶 ${b.text}</div>`
+            : `<div class="px-3 py-2 rounded-lg bg-indigo-50 border border-indigo-200 text-slate-900 font-semibold">📍 ${b.text}</div>`
+        )
+        .join('');
+    }
+
+    function openCustomModal(prefillName = '') {
+      document.getElementById('customName').value = prefillName;
+      document.getElementById('customModal').classList.remove('hidden');
+    }
+
+    // Event bindings
+    document.getElementById('openCustomBtn').addEventListener('click', () => openCustomModal());
+    document.getElementById('closeCustomBtn').addEventListener('click', () => document.getElementById('customModal').classList.add('hidden'));
+    document.getElementById('cancelCustomBtn').addEventListener('click', () => document.getElementById('customModal').classList.add('hidden'));
+
+    document.getElementById('saveCustomBtn').addEventListener('click', () => {
+      const name = document.getElementById('customName').value.trim();
+      if (!name) return;
+      const genre = document.getElementById('customGenre').value;
+      const mins = Math.max(15, Number(document.getElementById('customDuration').value) || 60);
+      const cost = Math.max(0, Number(document.getElementById('customCost').value) || 0);
+      const saveType = document.getElementById('customSaveType').value;
+      const origin = getOrigin();
+
+      const newSpot = {
+        id: 'custom_' + Date.now(),
+        ja: name,
+        en: name,
+        genre,
+        lat: origin.lat + (Math.random() - 0.5) * 0.02,
+        lng: origin.lng + (Math.random() - 0.5) * 0.02,
+        mins,
+        cost,
+        descJa: '自分で追加したカスタムスポット',
+        descEn: 'Custom spot added by user'
+      };
+      spots.unshift(newSpot);
+      if (saveType === 'must') mustVisitIds.add(newSpot.id);
+      else favoriteIds.add(newSpot.id);
+
+      document.getElementById('customModal').classList.add('hidden');
+      renderSavedLists();
+      renderSpots();
+    });
+
+    document.getElementById('helpBtn').addEventListener('click', () => document.getElementById('helpModal').classList.remove('hidden'));
+    document.getElementById('closeHelpBtn').addEventListener('click', () => document.getElementById('helpModal').classList.add('hidden'));
+    document.getElementById('okHelpBtn').addEventListener('click', () => document.getElementById('helpModal').classList.add('hidden'));
+
+    document.getElementById('searchInput').addEventListener('input', renderSpots);
+    document.getElementById('clearSearchBtn').addEventListener('click', () => {
+      document.getElementById('searchInput').value = '';
+      renderSpots();
+    });
+    document.getElementById('originSelect').addEventListener('change', renderSpots);
+    document.getElementById('resetGenreBtn').addEventListener('click', () => {
+      selectedGenres.clear();
+      renderGenres();
+      renderSpots();
+    });
+    document.getElementById('buildTourBtn').addEventListener('click', buildItinerary);
+
+    document.getElementById('gpsBtn').addEventListener('click', () => {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          document.getElementById('locStatus').textContent = `GPS (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)})`;
+        },
+        () => {
+          document.getElementById('locStatus').textContent = 'GPS unavailable — using selected area';
+        }
+      );
+    });
+
+    document.getElementById('langBtn').addEventListener('click', () => {
+      lang = lang === 'ja' ? 'en' : 'ja';
+      document.getElementById('subtitle').textContent =
+        lang === 'ja' ? '外国人観光客向け・名古屋1日プラン＆スポット検索' : 'Nagoya 1-Day Itinerary & Spot Finder for Visitors';
+      renderInitSelects();
+      renderGenres();
+      renderSpots();
+      renderSavedLists();
+    });
+
+    // Boot
+    renderInitSelects();
+    renderGenres();
+    renderSpots();
+    renderSavedLists();
+  </script>
+</body>
+</html>
